@@ -200,8 +200,8 @@ html
     <span id="musicLabel">Putar Musik</span>
   </button>
 
-  <!-- Elemen audio opsional jika user mengisi CUSTOM_AUDIO_URL -->
-  <audio id="customAudio" loop preload="auto"></audio>
+  <!-- Elemen audio untuk file MP3 lokal -->
+  <audio id="customAudio" loop preload="auto" src="Piki%20-%20Momo%20Island%20(freetouse.com).mp3"></audio>
 
   <!-- =========================================================
        0. LAYAR LOCK COUNTDOWN MENUJU 00:00 WIB (1 JANUARI 2027)
@@ -435,7 +435,7 @@ html
       TARGET_DATE: '2027-01-01T00:00:00+07:00',
       PREVIEW_MODE: false,
       SHOW_PREVIEW_BUTTON: true, // Ubah ke false kalau ingin mengunci total sampai 00:00 WIB
-      CUSTOM_AUDIO_URL: '', // Kosongkan untuk musik ambient otomatis, atau isi 'nama-lagu.mp3'
+      CUSTOM_AUDIO_URL: 'Piki - Momo Island (freetouse.com).mp3', // File musik MP3 lokal di repo GitHub
 
       herName: 'Hany',
       messages: [
@@ -528,11 +528,16 @@ html
     let ambientTimer = null;
     let isMusicPlaying = false;
     let userManuallyPaused = false;
+    let customAudioFailed = false;
     const hasCustomAudio = Boolean(CONFIG.CUSTOM_AUDIO_URL && CONFIG.CUSTOM_AUDIO_URL.trim() !== '');
 
     if (hasCustomAudio) {
-      customAudio.src = CONFIG.CUSTOM_AUDIO_URL.trim();
+      customAudio.src = encodeURI(CONFIG.CUSTOM_AUDIO_URL.trim());
       customAudio.volume = 0.55;
+      customAudio.addEventListener('error', () => {
+        console.warn('File MP3 gagal dimuat, beralih ke musik ambient lembut:', customAudio.src);
+        customAudioFailed = true;
+      });
     }
 
     // Koleksi chord lembut bernuansa hangat & santai (frekuensi Hz)
@@ -623,16 +628,22 @@ html
     async function startMusic() {
       if (isMusicPlaying) return;
 
-      if (hasCustomAudio) {
+      if (hasCustomAudio && !customAudioFailed) {
         try {
           await customAudio.play();
           isMusicPlaying = true;
           updateMusicUI();
+          return;
         } catch (err) {
-          isMusicPlaying = false;
-          updateMusicUI();
+          console.warn('Pemutaran MP3 ditunda atau gagal, mencoba fallback ambient:', err);
+          if (err && (err.name === 'NotSupportedError' || err.name === 'NetworkError')) {
+            customAudioFailed = true;
+          } else {
+            isMusicPlaying = false;
+            updateMusicUI();
+            return;
+          }
         }
-        return;
       }
 
       try {
